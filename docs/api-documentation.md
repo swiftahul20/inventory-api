@@ -175,6 +175,138 @@ Missing or invalid token response:
 }
 ```
 
+## Categories
+
+All category routes require a bearer token. Admin users can create, update, and delete categories. Staff users can read categories.
+
+### `GET /api/v1/categories`
+
+Returns categories sorted by name.
+
+Success response:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Tools",
+      "description": "Hand tools and equipment",
+      "created_at": "2026-12-14T03:00:00Z",
+      "updated_at": "2026-12-14T03:00:00Z"
+    }
+  ]
+}
+```
+
+### `GET /api/v1/categories/{id}`
+
+Returns one category. The ID must be a positive integer.
+
+### `POST /api/v1/categories`
+
+Admin only. Request body:
+
+```json
+{
+  "name": "Tools",
+  "description": "Hand tools and equipment"
+}
+```
+
+`name` is required and limited to 120 characters. `description` is optional and limited to 1000 characters.
+
+Success response: the created category object, inside `data`, with HTTP `201 Created`.
+
+### `PUT /api/v1/categories/{id}`
+
+Admin only. Replaces the category fields. Request body uses the same shape as `POST`.
+
+Success response: the updated category object inside `data`.
+
+### `DELETE /api/v1/categories/{id}`
+
+Admin only.
+
+Success response:
+
+```json
+{
+  "data": {
+    "deleted": true
+  }
+}
+```
+
+Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the category. The product foreign key will enforce this when product records are added.
+
+## Suppliers
+
+All supplier routes require a bearer token. Admin users can create, update, and delete suppliers. Staff users can read suppliers.
+
+### `GET /api/v1/suppliers`
+
+Returns suppliers sorted by name. Each supplier includes `id`, `name`, `contact_name`, `email`, `phone`, `created_at`, and `updated_at`.
+
+### `GET /api/v1/suppliers/{id}`
+
+Returns one supplier. The ID must be a positive integer.
+
+### `POST /api/v1/suppliers`
+
+Admin only. Request body:
+
+```json
+{
+  "name": "Acme Supply",
+  "contact_name": "Sam Lee",
+  "email": "sam@example.com",
+  "phone": "+1-555-0100"
+}
+```
+
+`name` is required and limited to 160 characters. The other fields are optional. If supplied, `email` must be a valid email address with a maximum length of 255 characters. `contact_name` is limited to 160 characters and `phone` to 40 characters.
+
+Success response: the created supplier object, inside `data`, with HTTP `201 Created`.
+
+```json
+{
+  "data": {
+    "id": 1,
+    "name": "Acme Supply",
+    "contact_name": "Sam Lee",
+    "email": "sam@example.com",
+    "phone": "+1-555-0100",
+    "created_at": "2026-12-14T03:00:00Z",
+    "updated_at": "2026-12-14T03:00:00Z"
+  }
+}
+```
+
+### `PUT /api/v1/suppliers/{id}`
+
+Admin only. Replaces the supplier fields. Request body uses the same shape as `POST`.
+
+Success response: the updated supplier object inside `data`.
+
+### `DELETE /api/v1/suppliers/{id}`
+
+Admin only.
+
+Success response:
+
+```json
+{
+  "data": {
+    "deleted": true
+  }
+}
+```
+
+Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the supplier. The product foreign key will enforce this when product records are added.
+
+Category and supplier create or update requests return `400 VALIDATION_ERROR` for invalid fields, `401 UNAUTHORIZED` for missing or invalid tokens, `403 FORBIDDEN` when a staff user tries to write, and `409 CONFLICT` when a name is already in use.
+
 ## Error codes
 
 | Code | Meaning |

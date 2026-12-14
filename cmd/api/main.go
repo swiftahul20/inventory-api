@@ -91,5 +91,22 @@ func registerRoutes(router chi.Router, pool *pgxpool.Pool, cfg config.Config) {
 
 		r.With(loginLimiter.Middleware).Post("/auth/login", authHandler.Login)
 		r.With(middleware.Authenticate(cfg.JWTSecret)).Get("/auth/me", authHandler.Me)
+
+		auth := middleware.Authenticate(cfg.JWTSecret)
+		admin := middleware.RequireRole("admin")
+		categoryHandler := handler.NewCategoryHandler(service.NewCategoryService(repository.NewCategoryRepository(pool)))
+		supplierHandler := handler.NewSupplierHandler(service.NewSupplierService(repository.NewSupplierRepository(pool)))
+
+		r.With(auth).Get("/categories", categoryHandler.List)
+		r.With(auth).Get("/categories/{id}", categoryHandler.Get)
+		r.With(auth, admin).Post("/categories", categoryHandler.Create)
+		r.With(auth, admin).Put("/categories/{id}", categoryHandler.Update)
+		r.With(auth, admin).Delete("/categories/{id}", categoryHandler.Delete)
+
+		r.With(auth).Get("/suppliers", supplierHandler.List)
+		r.With(auth).Get("/suppliers/{id}", supplierHandler.Get)
+		r.With(auth, admin).Post("/suppliers", supplierHandler.Create)
+		r.With(auth, admin).Put("/suppliers/{id}", supplierHandler.Update)
+		r.With(auth, admin).Delete("/suppliers/{id}", supplierHandler.Delete)
 	})
 }
