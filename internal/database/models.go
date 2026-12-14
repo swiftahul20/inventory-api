@@ -12,3 +12,12 @@ type Healthcheck struct {
 	ID        int64              `json:"id"`
 	CheckedAt pgtype.Timestamptz `json:"checked_at"`
 }
+
+type User struct {
+	ID           int64              `json:"id"`
+	Name         string             `json:"name"`
+	Email        string             `json:"email"`
+	PasswordHash string             `json:"password_hash"`
+	Role         string             `json:"role"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}

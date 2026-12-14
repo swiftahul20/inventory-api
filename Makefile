@@ -1,4 +1,4 @@
-.PHONY: run migrate-up migrate-down sqlc test
+.PHONY: run migrate-up migrate-down sqlc test seed-admin
 
 run:
 	go run ./cmd/api
@@ -14,3 +14,6 @@ sqlc:
 
 test:
 	go test ./...
+
+seed-admin:
+	go run ./cmd/seed-admin

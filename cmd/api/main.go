@@ -14,6 +14,8 @@ import (
 	"inventory-api/internal/database"
 	"inventory-api/internal/handler"
 	"inventory-api/internal/middleware"
+	"inventory-api/internal/repository"
+	"inventory-api/internal/service"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,7 +39,7 @@ func main() {
 	defer pool.Close()
 
 	router := middleware.NewRouter(cfg.CORSAllowedOrigin, logger)
-	registerRoutes(router, pool)
+	registerRoutes(router, pool, cfg)
 
 	server := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
@@ -66,7 +68,7 @@ func main() {
 	}
 }
 
-func registerRoutes(router chi.Router, pool *pgxpool.Pool) {
+func registerRoutes(router chi.Router, pool *pgxpool.Pool, cfg config.Config) {
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -81,5 +83,13 @@ func registerRoutes(router chi.Router, pool *pgxpool.Pool) {
 		r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 			handler.WriteJSON(w, http.StatusOK, map[string]string{"name": "inventory-api", "version": "v1"})
 		})
+
+		userRepository := repository.NewUserRepository(pool)
+		authService := service.NewAuthService(userRepository)
+		authHandler := handler.NewAuthHandler(authService, cfg.JWTSecret, cfg.JWTExpiration)
+		loginLimiter := middleware.NewLoginRateLimiter(5, time.Minute)
+
+		r.With(loginLimiter.Middleware).Post("/auth/login", authHandler.Login)
+		r.With(middleware.Authenticate(cfg.JWTSecret)).Get("/auth/me", authHandler.Me)
 	})
 }
