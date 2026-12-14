@@ -10,7 +10,7 @@ migrate-down:
 	go run github.com/pressly/goose/v3/cmd/goose@latest -dir db/migrations postgres "$(DATABASE_URL)" down
 
 sqlc:
-	go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
+	sqlc generate
 
 test:
 	go test ./...
