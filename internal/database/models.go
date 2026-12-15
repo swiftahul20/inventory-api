@@ -21,6 +21,20 @@ type Healthcheck struct {
 	CheckedAt pgtype.Timestamptz `json:"checked_at"`
 }
 
+type Product struct {
+	ID            int64              `json:"id"`
+	Sku           string             `json:"sku"`
+	Name          string             `json:"name"`
+	CategoryID    pgtype.Int8        `json:"category_id"`
+	SupplierID    pgtype.Int8        `json:"supplier_id"`
+	Price         pgtype.Numeric     `json:"price"`
+	StockQuantity int64              `json:"stock_quantity"`
+	MinStock      int64              `json:"min_stock"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
+}
+
 type Supplier struct {
 	ID          int64              `json:"id"`
 	Name        string             `json:"name"`

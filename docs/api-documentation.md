@@ -307,6 +307,102 @@ Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if product
 
 Category and supplier create or update requests return `400 VALIDATION_ERROR` for invalid fields, `401 UNAUTHORIZED` for missing or invalid tokens, `403 FORBIDDEN` when a staff user tries to write, and `409 CONFLICT` when a name is already in use.
 
+## Products
+
+All product routes require a bearer token. Admin users can create, update, and soft-delete products. Staff users can read products. Product create and update requests cannot set `stock_quantity`; new products start at zero. Stock changes will be handled through stock movements.
+
+### `GET /api/v1/products`
+
+Returns active products. It does not calculate a total count.
+
+Query parameters:
+
+| Parameter | Description |
+|---|---|
+| `search` | Case-insensitive substring search across SKU and name. Requires at least 3 characters. `%` and `_` are treated literally. |
+| `category_id` | Filter by positive category ID |
+| `supplier_id` | Filter by positive supplier ID |
+| `low_stock` | `true` returns products where `stock_quantity <= min_stock` |
+| `sort` | `created_at` (default), `name`, `sku`, or `price` |
+| `direction` | `asc` or `desc` (default) |
+| `limit` | Page size from 1 to 100 (default 50) |
+| `cursor` | Opaque cursor from the preceding response |
+
+Example:
+
+```http
+GET /api/v1/products?search=adapter&category_id=1&supplier_id=2&low_stock=true&sort=name&direction=asc&limit=25
+```
+
+Success response:
+
+```json
+{
+  "data": [
+    {
+      "id": 42,
+      "sku": "ADP-USB-C-01",
+      "name": "USB-C adapter",
+      "category_id": 1,
+      "supplier_id": 2,
+      "price": "12.50",
+      "stock_quantity": 0,
+      "min_stock": 5,
+      "created_at": "2026-12-14T03:00:00Z",
+      "updated_at": "2026-12-14T03:00:00Z"
+    }
+  ],
+  "meta": {
+    "next_cursor": "eyJzb3J0IjoibmFtZSIsImRpcmVjdGlvbiI6ImFzYyIsInZhbHVlIjoidXNiLWMgYWRhcHRlciIsImlkIjo0Mn0"
+  }
+}
+```
+
+`meta.next_cursor` is omitted when no further page is available. To fetch the next page, send this value as the `cursor` query parameter with the same filters, sort, and direction.
+
+### `GET /api/v1/products/{id}`
+
+Returns one active product. Deleted products return `404 NOT_FOUND`.
+
+### `POST /api/v1/products`
+
+Admin only. Request body:
+
+```json
+{
+  "sku": "ADP-USB-C-01",
+  "name": "USB-C adapter",
+  "category_id": 1,
+  "supplier_id": 2,
+  "price": "12.50",
+  "min_stock": 5
+}
+```
+
+`sku` and `name` are required. SKU is limited to 100 characters and name to 200 characters. `category_id` and `supplier_id` are optional positive integers or `null`. `price` must be a nonnegative decimal with at most 10 integer digits and 2 decimal places. `min_stock` is an optional nonnegative integer. Unknown fields, including `stock_quantity`, are rejected.
+
+Success response: the created product object inside `data`, with HTTP `201 Created`. The returned `stock_quantity` is `0`.
+
+### `PUT /api/v1/products/{id}`
+
+Admin only. Replaces editable product fields. Send the same JSON fields as `POST`. `stock_quantity` remains unchanged.
+
+### `DELETE /api/v1/products/{id}`
+
+Admin only. Sets `deleted_at`; it does not erase the product or its later movement history.
+
+Success response:
+
+```json
+{
+  "data": {
+    "deleted": true
+  }
+}
+```
+
+Active products must have case-insensitively unique SKUs. A deleted product releases its SKU. Duplicate active SKUs and invalid category or supplier references return `409 CONFLICT`. Product list and search requests return `400 VALIDATION_ERROR` for invalid limits, filters, sorts, directions, short searches, or cursors.
+
 ## Error codes
 
 | Code | Meaning |
