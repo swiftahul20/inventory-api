@@ -97,6 +97,7 @@ func registerRoutes(router chi.Router, pool *pgxpool.Pool, cfg config.Config) {
 		categoryHandler := handler.NewCategoryHandler(service.NewCategoryService(repository.NewCategoryRepository(pool)))
 		supplierHandler := handler.NewSupplierHandler(service.NewSupplierService(repository.NewSupplierRepository(pool)))
 		productHandler := handler.NewProductHandler(service.NewProductService(repository.NewProductRepository(pool)))
+		movementHandler := handler.NewStockMovementHandler(service.NewStockMovementService(repository.NewStockMovementRepository(pool)))
 
 		r.With(auth).Get("/categories", categoryHandler.List)
 		r.With(auth).Get("/categories/{id}", categoryHandler.Get)
@@ -111,6 +112,9 @@ func registerRoutes(router chi.Router, pool *pgxpool.Pool, cfg config.Config) {
 		r.With(auth, admin).Delete("/suppliers/{id}", supplierHandler.Delete)
 
 		r.With(auth).Get("/products", productHandler.List)
+		r.With(auth).Get("/movements", movementHandler.List)
+		r.With(auth).Post("/products/{id}/movements", movementHandler.Create)
+		r.With(auth).Get("/products/{id}/movements", movementHandler.ListForProduct)
 		r.With(auth).Get("/products/{id}", productHandler.Get)
 		r.With(auth, admin).Post("/products", productHandler.Create)
 		r.With(auth, admin).Put("/products/{id}", productHandler.Update)

@@ -403,6 +403,127 @@ Success response:
 
 Active products must have case-insensitively unique SKUs. A deleted product releases its SKU. Duplicate active SKUs and invalid category or supplier references return `409 CONFLICT`. Product list and search requests return `400 VALIDATION_ERROR` for invalid limits, filters, sorts, directions, short searches, or cursors.
 
+## Stock movements
+
+All movement routes require a bearer token. Admin and staff users can create and read movements. A movement updates the ledger and the active product's `stock_quantity` in one transaction. The API does not provide movement update or delete routes.
+
+The ledger stores signed deltas. `in` requests use a positive quantity and store it as positive. `out` requests use a positive quantity and store it as negative. An `adjustment` request uses a signed, nonzero quantity, which is added directly to stock. The resulting stock cannot be negative or exceed the signed 64-bit integer range. The initial stock balances present when the ledger migration runs are recorded as opening-balance adjustments with `created_by: null`.
+
+### `POST /api/v1/products/{id}/movements`
+
+Creates a movement for an active product. The server takes `created_by` from the authenticated user; clients cannot supply it.
+
+Incoming request:
+
+```json
+{
+  "type": "in",
+  "quantity": 25,
+  "reason": "Supplier delivery"
+}
+```
+
+Outgoing request:
+
+```json
+{
+  "type": "out",
+  "quantity": 3,
+  "reason": "Customer sale"
+}
+```
+
+Adjustment request:
+
+```json
+{
+  "type": "adjustment",
+  "quantity": -2,
+  "reason": "Damaged units found during count"
+}
+```
+
+`type` must be `in`, `out`, or `adjustment`. `quantity` must be a positive magnitude for `in` and `out`; adjustment quantity must be nonzero and is a signed delta. `reason` is required and limited to 500 characters.
+
+Success response, HTTP `201 Created`:
+
+```json
+{
+  "data": {
+    "id": 501,
+    "product_id": 42,
+    "type": "out",
+    "quantity": -3,
+    "reason": "Customer sale",
+    "created_by": 1,
+    "created_at": "2026-12-14T03:00:00Z"
+  }
+}
+```
+
+The returned `quantity` is the signed ledger delta. An outgoing movement larger than current stock returns HTTP `409 Conflict`:
+
+```json
+{
+  "error": {
+    "code": "INSUFFICIENT_STOCK",
+    "message": "The requested movement exceeds available stock"
+  }
+}
+```
+
+Invalid movement fields return `400 VALIDATION_ERROR`. Missing or soft-deleted products return `404 NOT_FOUND`.
+
+### `GET /api/v1/products/{id}/movements`
+
+Lists movements for one product, newest first. The route accepts the `type`, `from`, `to`, `limit`, and `cursor` query parameters described below. It returns `404 NOT_FOUND` when the product ID does not exist. Soft-deleted products retain their movement history.
+
+### `GET /api/v1/movements`
+
+Lists movements across products, newest first. This route also accepts `product_id` to filter by a product.
+
+| Parameter | Description |
+|---|---|
+| `product_id` | Filter by positive product ID; global route only |
+| `type` | `in`, `out`, or `adjustment` |
+| `from` | Inclusive RFC3339 timestamp filter |
+| `to` | Inclusive RFC3339 timestamp filter |
+| `limit` | Page size from 1 to 100 (default 50) |
+| `cursor` | Opaque cursor from the preceding response |
+
+Example:
+
+```http
+GET /api/v1/movements?product_id=42&type=out&from=2026-12-01T00:00:00Z&limit=25
+```
+
+Success response:
+
+```json
+{
+  "data": [
+    {
+      "id": 501,
+      "product_id": 42,
+      "type": "out",
+      "quantity": -3,
+      "reason": "Customer sale",
+      "created_by": 1,
+      "created_at": "2026-12-14T03:00:00Z"
+    }
+  ],
+  "meta": {
+    "next_cursor": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xNFQwMzowMDowMFoiLCJpZCI6NTAxfQ"
+  }
+}
+```
+
+The cursor orders by `created_at DESC, id DESC`; send it with the same filters to fetch the next page. `meta.next_cursor` is omitted when there is no further page.
+
+### Stock reconciliation
+
+Run `make reconcile-stock` from `inventory-api/` to compare each product's `stock_quantity` with the sum of its signed movement quantities. The command exits unsuccessfully and prints up to 100 mismatches if it finds discrepancies.
+
 ## Error codes
 
 | Code | Meaning |
@@ -410,7 +531,7 @@ Active products must have case-insensitively unique SKUs. A deleted product rele
 | `VALIDATION_ERROR` | The request body or fields are invalid |
 | `NOT_FOUND` | A resource does not exist |
 | `CONFLICT` | The request conflicts with existing data |
-| `INSUFFICIENT_STOCK` | An outgoing movement exceeds available stock |
+| `INSUFFICIENT_STOCK` | A movement would reduce available stock below zero |
 | `UNAUTHORIZED` | Authentication is missing or invalid |
 | `FORBIDDEN` | The authenticated role cannot perform the action |
 | `TOO_MANY_REQUESTS` | The login rate limit was exceeded |

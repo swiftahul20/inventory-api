@@ -35,6 +35,16 @@ type Product struct {
 	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type StockMovement struct {
+	ID           int64              `json:"id"`
+	ProductID    int64              `json:"product_id"`
+	MovementType string             `json:"movement_type"`
+	Quantity     int64              `json:"quantity"`
+	Reason       string             `json:"reason"`
+	CreatedBy    pgtype.Int8        `json:"created_by"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type Supplier struct {
 	ID          int64              `json:"id"`
 	Name        string             `json:"name"`

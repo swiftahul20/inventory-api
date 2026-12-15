@@ -56,7 +56,11 @@ func main() {
 		baseTime:   time.Now().UTC().AddDate(-3, 0, 0),
 	}
 	started := time.Now()
-	inserted, err := pool.CopyFrom(ctx, pgx.Identifier{"products"}, []string{
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	inserted, err := tx.CopyFrom(ctx, pgx.Identifier{"products"}, []string{
 		"sku", "name", "category_id", "supplier_id", "price", "stock_quantity",
 		"min_stock", "created_at", "updated_at",
 	}, source)
@@ -65,6 +69,22 @@ func main() {
 	}
 	if inserted != *count {
 		log.Fatalf("inserted %d products, expected %d", inserted, *count)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE products
+		SET stock_quantity = right(sku, 8)::bigint % 500
+		WHERE sku LIKE $1 || '-%'`, source.prefix); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO stock_movements (product_id, movement_type, quantity, reason)
+		SELECT id, 'adjustment', stock_quantity, 'Opening balance recorded by the product seeder'
+		FROM products
+		WHERE sku LIKE $1 || '-%' AND stock_quantity > 0`, source.prefix); err != nil {
+		log.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		log.Fatal(err)
 	}
 	fmt.Printf("inserted %d products in %s\n", inserted, time.Since(started).Round(time.Millisecond))
 }
@@ -92,7 +112,7 @@ func (s *productSource) Values() ([]any, error) {
 		s.categoryID,
 		s.supplierID,
 		fmt.Sprintf("%d.%02d", 1+index%10000, index%100),
-		index % 500,
+		int64(0),
 		index % 25,
 		createdAt,
 		createdAt,
