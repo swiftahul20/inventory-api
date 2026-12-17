@@ -524,6 +524,98 @@ The cursor orders by `created_at DESC, id DESC`; send it with the same filters t
 
 Run `make reconcile-stock` from `inventory-api/` to compare each product's `stock_quantity` with the sum of its signed movement quantities. The command exits unsuccessfully and prints up to 100 mismatches if it finds discrepancies.
 
+## Dashboard
+
+### `GET /api/v1/dashboard/summary`
+
+Requires a bearer token. Admin and staff users can access the dashboard summary.
+
+The optional `days` query parameter controls the movement chart range. It accepts `7` (default) or `30`. The chart includes one row per UTC calendar date, including days with no movements. Counts include movements created by authenticated API users, not system-generated opening-balance entries. Each count is a count of movement records, not a sum of moved units.
+
+Example:
+
+```http
+GET /api/v1/dashboard/summary?days=7
+```
+
+Success response:
+
+```json
+{
+  "data": {
+    "total_products": 1000000,
+    "total_stock_units": 249500000,
+    "low_stock_count": 50000,
+    "total_inventory_value": "1248750000.00",
+    "recent_movements": [
+      {
+        "id": 501,
+        "product_id": 42,
+        "product_sku": "ADP-USB-C-01",
+        "product_name": "USB-C adapter",
+        "type": "in",
+        "quantity": 25,
+        "reason": "Supplier delivery",
+        "created_at": "2026-12-15T10:00:00Z"
+      }
+    ],
+    "movement_counts_by_day": [
+      {
+        "date": "2026-12-09",
+        "count": 0
+      },
+      {
+        "date": "2026-12-10",
+        "count": 2
+      },
+      {
+        "date": "2026-12-11",
+        "count": 0
+      },
+      {
+        "date": "2026-12-12",
+        "count": 1
+      },
+      {
+        "date": "2026-12-13",
+        "count": 0
+      },
+      {
+        "date": "2026-12-14",
+        "count": 3
+      },
+      {
+        "date": "2026-12-15",
+        "count": 4
+      }
+    ],
+    "low_stock_products": [
+      {
+        "id": 42,
+        "sku": "ADP-USB-C-01",
+        "name": "USB-C adapter",
+        "stock_quantity": 2,
+        "min_stock": 5
+      }
+    ]
+  }
+}
+```
+
+`total_products`, `total_stock_units`, and `low_stock_count` include active products only. `total_inventory_value` is the exact decimal string sum of `price * stock_quantity` for active products. The response includes at most 10 recent user-created movements and 10 low-stock products. Low-stock products use the same `stock_quantity <= min_stock` rule as the product list and are ordered by stock quantity, then product ID. The server caches each chart range for up to 15 seconds. Invalid `days` values return HTTP `400`:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "days must be 7 or 30",
+    "details": {
+      "days": "oneof=7 30"
+    }
+  }
+}
+```
+
 ## Error codes
 
 | Code | Meaning |
