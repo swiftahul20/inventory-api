@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -30,16 +30,7 @@ func NewAuthHandler(authService *service.AuthService, jwtSecret string, jwtExpir
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request dto.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		WriteError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid JSON body", nil)
-		return
-	}
-	if err := h.validate.Struct(request); err != nil {
-		details := make(map[string]any)
-		for _, validationError := range err.(validator.ValidationErrors) {
-			details[validationError.Field()] = validationError.Tag()
-		}
-		WriteError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", details)
+	if !decodeAndValidate(w, r, h.validate, &request) {
 		return
 	}
 
@@ -52,6 +43,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		ID: user.ID, Email: user.Email, Role: user.Role,
 	})
 	if err != nil {
+		slog.Error("access token creation failed", "error", err)
 		WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Could not create access token", nil)
 		return
 	}

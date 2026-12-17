@@ -189,6 +189,11 @@ func decodeAndValidate(w http.ResponseWriter, r *http.Request, validate *validat
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
+		var maxBytesError *http.MaxBytesError
+		if errors.As(err, &maxBytesError) {
+			WriteError(w, http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", "Request body exceeds the allowed size", nil)
+			return false
+		}
 		WriteError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid JSON body", nil)
 		return false
 	}

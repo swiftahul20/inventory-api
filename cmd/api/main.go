@@ -43,7 +43,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
-		Handler:           http.MaxBytesHandler(router, 1<<20),
+		Handler:           http.MaxBytesHandler(router, handler.MaxRequestBodyBytes),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

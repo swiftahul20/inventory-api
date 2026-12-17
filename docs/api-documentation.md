@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:8080`
 
-The API prefixes versioned endpoints with `/api/v1`. Send JSON with `Content-Type: application/json`.
+The API prefixes versioned endpoints with `/api/v1`. Send JSON with `Content-Type: application/json`. Request bodies are limited to 1 MiB.
 
 ## Response format
 
@@ -33,7 +33,7 @@ Errors use this envelope:
     "code": "VALIDATION_ERROR",
     "message": "Validation failed",
     "details": {
-      "Email": "email"
+      "email": "email"
     }
   }
 }
@@ -106,6 +106,7 @@ Validation rules:
 
 - `email` is required and must be a valid email address with a maximum length of 255 characters.
 - `password` is required and must contain 8 to 128 characters.
+- Unknown fields and additional JSON values are rejected.
 
 Success response:
 
@@ -238,7 +239,7 @@ Success response:
 }
 ```
 
-Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the category. The product foreign key will enforce this when product records are added.
+Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the category.
 
 ## Suppliers
 
@@ -303,7 +304,7 @@ Success response:
 }
 ```
 
-Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the supplier. The product foreign key will enforce this when product records are added.
+Returns `404 NOT_FOUND` when the ID does not exist and `409 CONFLICT` if products reference the supplier.
 
 Category and supplier create or update requests return `400 VALIDATION_ERROR` for invalid fields, `401 UNAUTHORIZED` for missing or invalid tokens, `403 FORBIDDEN` when a staff user tries to write, and `409 CONFLICT` when a name is already in use.
 
@@ -319,7 +320,7 @@ Query parameters:
 
 | Parameter | Description |
 |---|---|
-| `search` | Case-insensitive substring search across SKU and name. Requires at least 3 characters. `%` and `_` are treated literally. |
+| `search` | Case-insensitive substring search across SKU and name. If nonempty, use 3 to 200 characters. `%` and `_` are treated literally. |
 | `category_id` | Filter by positive category ID |
 | `supplier_id` | Filter by positive supplier ID |
 | `low_stock` | `true` returns products where `stock_quantity <= min_stock` |
@@ -626,6 +627,7 @@ Success response:
 | `INSUFFICIENT_STOCK` | A movement would reduce available stock below zero |
 | `UNAUTHORIZED` | Authentication is missing or invalid |
 | `FORBIDDEN` | The authenticated role cannot perform the action |
+| `REQUEST_TOO_LARGE` | The request body exceeds 1 MiB |
 | `TOO_MANY_REQUESTS` | The login rate limit was exceeded |
 | `INTERNAL_ERROR` | The server could not complete the request |
 

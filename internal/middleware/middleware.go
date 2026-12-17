@@ -2,10 +2,12 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -16,6 +18,9 @@ import (
 type contextKey string
 
 const UserContextKey contextKey = "authenticated_user"
+const requestIDContextKey contextKey = "request_id"
+
+var requestSequence atomic.Uint64
 
 type AuthUser struct {
 	ID    int64
@@ -150,7 +155,7 @@ func NewRouter(allowedOrigin string, logger *slog.Logger) chi.Router {
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID"},
 		ExposedHeaders:   []string{"X-Request-ID"},
-		AllowCredentials: true,
+		AllowCredentials: false,
 		MaxAge:           300,
 	}))
 	return r
@@ -159,12 +164,28 @@ func NewRouter(allowedOrigin string, logger *slog.Logger) chi.Router {
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := r.Header.Get("X-Request-ID")
-		if requestID == "" {
-			requestID = time.Now().UTC().Format("20060102T150405.000000000Z")
+		if !validRequestID(requestID) {
+			requestID = fmt.Sprintf("%s-%d", time.Now().UTC().Format("20060102T150405.000000000Z"), requestSequence.Add(1))
 		}
 		w.Header().Set("X-Request-ID", requestID)
-		next.ServeHTTP(w, r)
+		ctx := context.WithValue(r.Context(), requestIDContextKey, requestID)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func validRequestID(value string) bool {
+	if len(value) < 1 || len(value) > 128 {
+		return false
+	}
+	for _, character := range value {
+		if (character < 'a' || character > 'z') &&
+			(character < 'A' || character > 'Z') &&
+			(character < '0' || character > '9') &&
+			character != '.' && character != '_' && character != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 func Logger(logger *slog.Logger) func(http.Handler) http.Handler {
@@ -172,7 +193,8 @@ func Logger(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			next.ServeHTTP(w, r)
-			logger.Info("request completed", "method", r.Method, "path", r.URL.Path, "duration", time.Since(start))
+			requestID, _ := r.Context().Value(requestIDContextKey).(string)
+			logger.Info("request completed", "request_id", requestID, "method", r.Method, "path", r.URL.Path, "duration", time.Since(start))
 		})
 	}
 }
@@ -183,7 +205,9 @@ func Recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 			defer func() {
 				if recovered := recover(); recovered != nil {
 					logger.Error("panic recovered", "panic", recovered)
-					http.Error(w, `{"error":{"code":"INTERNAL_ERROR","message":"Internal server error"}}`, http.StatusInternalServerError)
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusInternalServerError)
+					_, _ = w.Write([]byte(`{"error":{"code":"INTERNAL_ERROR","message":"Internal server error"}}`))
 				}
 			}()
 			next.ServeHTTP(w, r)

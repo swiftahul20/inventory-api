@@ -7,6 +7,8 @@ import (
 	"inventory-api/internal/dto"
 )
 
+const MaxRequestBodyBytes int64 = 1 << 20
+
 func WriteJSON(w http.ResponseWriter, status int, data any) {
 	WriteJSONWithMeta(w, status, data, nil)
 }
