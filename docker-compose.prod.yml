@@ -1,0 +1,67 @@
+x-api-image: &api-image ${INVENTORY_API_IMAGE:?Set INVENTORY_API_IMAGE in the production .env}
+x-api-environment: &api-environment
+  APP_ENV: production
+  HTTP_PORT: "8080"
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the production .env}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the production .env}
+  JWT_EXPIRATION: ${JWT_EXPIRATION:-15m}
+  CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:?Set CORS_ALLOWED_ORIGIN in the production .env}
+
+services:
+  migrate:
+    image: *api-image
+    entrypoint: ["/usr/local/bin/goose"]
+    command: ["-dir", "/app/db/migrations", "up"]
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: ${DATABASE_URL:?Set DATABASE_URL in the production .env}
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [shared]
+
+  api:
+    image: *api-image
+    environment: *api-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 15s
+    expose: ["8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      shared:
+        aliases: [inventory-api]
+
+  seed-admin:
+    image: *api-image
+    profiles: [bootstrap]
+    entrypoint: ["/usr/local/bin/seed-admin"]
+    environment:
+      <<: *api-environment
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Inventory Admin}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [shared]
+
+networks:
+  shared:
+    external: true
+    name: ${SHARED_DOCKER_NETWORK:?Set SHARED_DOCKER_NETWORK in the production .env}

@@ -101,3 +101,95 @@ The OpenAPI 3.1 contract is at [`api/openapi.yaml`](api/openapi.yaml). JSON requ
 ## Runtime limits and logs
 
 The API rejects request bodies larger than 1 MiB. The HTTP server sets read-header, read, write, idle, and graceful-shutdown timeouts. Structured JSON logs include the request ID returned in the `X-Request-ID` response header. Internal failures are logged server-side; API error responses do not include database or implementation details.
+
+## Production deployment
+
+`docker-compose.prod.yml` runs the API, a one-shot migration job, and an optional first-admin seed job. It does not create PostgreSQL, publish an API host port, or create a Docker network. The VPS must already have the shared PostgreSQL service, the external Docker network, and Caddy attached to that network.
+
+For the full image release and VPS deployment steps, see the [VPS deployment guide](docs/vps-deployment.md).
+
+### Prepare PostgreSQL
+
+On the VPS, connect to the shared PostgreSQL instance as its administrator and create a dedicated application role and database. `\password` prompts for the role password without putting it in the SQL command:
+
+```sql
+CREATE ROLE inventory_app LOGIN;
+\password inventory_app
+CREATE DATABASE inventory OWNER inventory_app;
+\connect inventory
+GRANT CONNECT ON DATABASE inventory TO inventory_app;
+GRANT USAGE, CREATE ON SCHEMA public TO inventory_app;
+```
+
+The `CREATE` grant lets the migration job create tables in `public`, including on PostgreSQL 15 and later. Use the same role for migrations and API connections.
+
+### Configure the VPS
+
+Create `.env` in the deployment directory on the VPS only. Set the database host to the shared PostgreSQL service's address on the shared Docker network. URL-encode special characters in the database password.
+
+```dotenv
+APP_ENV=production
+HTTP_PORT=8080
+DATABASE_URL=postgres://inventory_app:<url-encoded-password>@shared-postgres:5432/inventory?sslmode=disable
+JWT_SECRET=<private-random-secret>
+JWT_EXPIRATION=15m
+CORS_ALLOWED_ORIGIN=https://warehouse.miftahulhabib.my.id
+SHARED_DOCKER_NETWORK=shared-net
+INVENTORY_API_IMAGE=<image-name-and-tag>
+POSTGRES_CLIENT_IMAGE=postgres:16-alpine
+```
+
+Set the CORS origin to the dashboard's exact origin. The planned dashboard origin is `https://warehouse.miftahulhabib.my.id`. Change it if the dashboard uses another host. Use the PostgreSQL TLS mode required by the shared server. Set `INVENTORY_API_IMAGE` to the versioned Docker Hub image that you deploy. `POSTGRES_CLIENT_IMAGE` must use the same PostgreSQL major version as the shared server. Keep `.env` out of the repository and image, and restrict it on the VPS:
+
+```sh
+chmod 600 .env
+```
+
+From the deployment directory, validate the Compose configuration and start the API:
+
+```sh
+docker compose -f docker-compose.prod.yml config
+docker compose -f docker-compose.prod.yml up -d api
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs migrate api
+```
+
+Compose runs the migrations and waits for them to finish successfully before starting the API. The API is reachable only from containers on the shared network, using the `inventory-api` network alias on port 8080. It has a Compose healthcheck for `GET /health`.
+
+Seed the initial administrator once. Enter the password at the prompt so it is not saved in `.env` or shell history:
+
+```sh
+read -r -s -p "Initial admin password: " SEED_ADMIN_PASSWORD
+printf '\n'
+export SEED_ADMIN_PASSWORD
+docker compose --profile bootstrap -f docker-compose.prod.yml run --rm -e SEED_ADMIN_PASSWORD seed-admin
+unset SEED_ADMIN_PASSWORD
+```
+
+Add a site block to the existing Caddyfile:
+
+```caddyfile
+warehouse-api.miftahulhabib.my.id {
+    reverse_proxy inventory-api:8080
+}
+```
+
+Ensure Caddy joins `shared-net` and reload it. Verify the Cloudflare DNS record for `warehouse-api.miftahulhabib.my.id` is proxied and points to the VPS IPv4 address. Add an `AAAA` record only if the VPS has a working public IPv6 address. Caddy obtains and renews the HTTPS certificate; verify the route with `curl -fsS https://warehouse-api.miftahulhabib.my.id/health` and test login before sending frontend traffic.
+
+### Backups and restore checks
+
+`deploy/backup-inventory.sh` runs `pg_dump` from a temporary PostgreSQL client container on the shared network. It writes custom-format dumps with mode `0600` and does not delete older backups. Set a retention policy for the VPS disk separately.
+
+Install a daily root cron entry, adjusting the deployment and backup paths:
+
+```cron
+0 2 * * * INVENTORY_ENV_FILE=/opt/inventory-api/.env BACKUP_DIR=/var/backups/inventory /bin/sh /opt/inventory-api/deploy/backup-inventory.sh >> /var/log/inventory-backup.log 2>&1
+```
+
+After a backup completes, test that it can be restored into a separate temporary PostgreSQL container with no network access:
+
+```sh
+sudo INVENTORY_ENV_FILE=/opt/inventory-api/.env /bin/sh /opt/inventory-api/deploy/restore-test-inventory.sh /var/backups/inventory/<backup-file>.dump
+```
+
+The restore check removes only its own temporary container and verifies that the users, products, and stock movement tables were restored.
