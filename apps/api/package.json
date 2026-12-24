@@ -1,0 +1,9 @@
+{
+  "name": "@inventory/api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "go run ./cmd/api",
+    "test": "go test ./..."
+  }
+}

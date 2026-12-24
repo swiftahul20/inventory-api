@@ -1,4 +1,8 @@
+node_modules/
+.turbo/
+dist/
+coverage/
 .env
-bin/
-tmp/
-coverage.out
+.env.*
+!.env.example
+!apps/web/.env.production

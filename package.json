@@ -1,0 +1,28 @@
+{
+  "name": "inventory-dashboard",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "build": "turbo build",
+    "dev": "docker compose --project-name inventory-api -f apps/api/docker-compose.yml up -d --wait postgres && turbo dev --filter=web --filter=@inventory/api",
+    "lint": "turbo lint",
+    "format": "turbo format",
+    "typecheck": "turbo typecheck",
+    "api:dev": "go -C apps/api run ./cmd/api",
+    "api:test": "go -C apps/api test ./..."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.2"
+  },
+  "packageManager": "bun@1.4.3",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
