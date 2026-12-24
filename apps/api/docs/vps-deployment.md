@@ -51,10 +51,10 @@ On the VPS, create the deployment directory:
 mkdir -p /root/inventory-api/deploy
 ```
 
-Open PowerShell on your computer. Change to the `inventory-api` project directory. Copy the production Compose file and backup scripts:
+Open PowerShell on your computer. Change to the `inventory-dashboard` monorepo directory. Copy the production Compose file and backup scripts:
 
 ```powershell
-scp .\docker-compose.prod.yml root@YOUR_VPS:/root/inventory-api/
+scp .\deploy\docker-compose.prod.yml root@YOUR_VPS:/root/inventory-api/
 scp .\deploy\backup-inventory.sh root@YOUR_VPS:/root/inventory-api/deploy/
 scp .\deploy\restore-test-inventory.sh root@YOUR_VPS:/root/inventory-api/deploy/
 ```
@@ -150,12 +150,12 @@ docker exec caddy caddy reload --config /etc/caddyfile --adapter caddyfile
 
 ## Build and publish a release
 
-Run these commands in PowerShell from the `inventory-api` project directory.
+Run these commands in PowerShell from the `inventory-dashboard` monorepo directory.
 
 Run the tests:
 
 ```powershell
-go test ./...
+go -C apps/api test ./...
 ```
 
 Sign in to Docker Hub:
@@ -169,7 +169,7 @@ Choose a new version tag for each release. Do not reuse a version tag. The examp
 ```powershell
 $tag = "v1.2.3"
 docker buildx inspect --bootstrap
-docker buildx build --platform linux/amd64,linux/arm64 --push --tag "swiftah20/inventory-api:$tag" --tag "swiftah20/inventory-api:latest" .
+docker buildx build --file apps/api/Dockerfile --platform linux/amd64,linux/arm64 --push --tag "swiftah20/inventory-api:$tag" --tag "swiftah20/inventory-api:latest" apps/api
 ```
 
 This command publishes one version tag and updates `latest`. Keep the version tag in production. It lets you identify and restore a release.

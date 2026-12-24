@@ -104,7 +104,7 @@ The API rejects request bodies larger than 1 MiB. The HTTP server sets read-head
 
 ## Production deployment
 
-`docker-compose.prod.yml` runs the API, a one-shot migration job, and an optional first-admin seed job. It does not create PostgreSQL, publish an API host port, or create a Docker network. The VPS must already have the shared PostgreSQL service, the external Docker network, and Caddy attached to that network.
+The monorepo stores the production Compose file at `deploy/docker-compose.prod.yml`. It runs the API, a one-shot migration job, and an optional first-admin seed job. It does not create PostgreSQL, publish an API host port, or create a Docker network. The VPS must already have the shared PostgreSQL service, the external Docker network, and Caddy attached to that network.
 
 For the full image release and VPS deployment steps, see the [VPS deployment guide](docs/vps-deployment.md).
 
@@ -145,7 +145,7 @@ Set the CORS origin to the dashboard's exact origin. The planned dashboard origi
 chmod 600 .env
 ```
 
-From the deployment directory, validate the Compose configuration and start the API:
+Copy `deploy/docker-compose.prod.yml` from the monorepo to the VPS deployment directory. Then, from that directory, validate the Compose configuration and start the API:
 
 ```sh
 docker compose -f docker-compose.prod.yml config
@@ -178,7 +178,7 @@ Ensure Caddy joins `shared-net` and reload it. Verify the Cloudflare DNS record 
 
 ### Backups and restore checks
 
-`deploy/backup-inventory.sh` runs `pg_dump` from a temporary PostgreSQL client container on the shared network. It writes custom-format dumps with mode `0600` and does not delete older backups. Set a retention policy for the VPS disk separately.
+`../../deploy/backup-inventory.sh` runs `pg_dump` from a temporary PostgreSQL client container on the shared network. It writes custom-format dumps with mode `0600` and does not delete older backups. Set a retention policy for the VPS disk separately.
 
 Install a daily root cron entry, adjusting the deployment and backup paths:
 
