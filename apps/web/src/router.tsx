@@ -19,13 +19,15 @@ import { RoleAccessView } from "@/features/roles/components/role-access-view"
 import { SidebarMenusView } from "@/features/sidebar-menus/components/sidebar-menus-view"
 import { useMySidebarMenusQuery } from "@/features/sidebar-menus/queries"
 import { UsersView } from "@/features/users/components/users-view"
-import { useSession } from "@/lib/auth-client"
+import { AuthProvider, useSession } from "@/lib/auth-client"
 
 function RootComponent() {
   return (
-    <DashboardProvider>
-      <Outlet />
-    </DashboardProvider>
+    <AuthProvider>
+      <DashboardProvider>
+        <Outlet />
+      </DashboardProvider>
+    </AuthProvider>
   )
 }
 

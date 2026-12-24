@@ -4,14 +4,17 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Shield01Icon } from "@hugeicons/core-free-icons"
 import { Button } from "@workspace/ui/components/button"
 
-import { getSession, signIn } from "@/lib/auth-client"
+import { useAuth } from "@/lib/auth-client"
+import { ApiError } from "@/lib/api-client"
 
 export function LoginView() {
   const navigate = useNavigate()
+  const { signIn, error: sessionError } = useAuth()
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const displayError = error ?? sessionError
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -20,20 +23,14 @@ export function LoginView() {
     setError(null)
     setIsSubmitting(true)
     try {
-      const result = await signIn.email({
-        email: email.trim(),
-        password,
-      })
-
-      if (result.error) {
-        setError(result.error.message || "Invalid email or password")
-        return
-      }
-
-      await getSession({ query: { disableCookieCache: true } })
+      await signIn(email.trim(), password)
       navigate({ to: "/" })
-    } catch {
-      setError("Unable to sign in. Please check your connection.")
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to sign in. Please check your connection."
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -85,9 +82,9 @@ export function LoginView() {
             />
           </div>
 
-          {error ? (
+          {displayError ? (
             <div className="bg-destructive/12 text-destructive rounded-xl px-3 py-2 text-xs font-medium">
-              {error}
+              {displayError}
             </div>
           ) : null}
 

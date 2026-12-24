@@ -24,7 +24,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useTheme } from "@/components/theme-provider"
 import { resolveSidebarIcon } from "@/features/sidebar-menus/icon-map"
 import { useMySidebarMenusQuery } from "@/features/sidebar-menus/queries"
-import { getSession, signOut, useSession } from "@/lib/auth-client"
+import { useAuth } from "@/lib/auth-client"
 import { queryClient } from "@/lib/query-client"
 
 const STATUS_TEXT_CLASSES: Record<number, string> = {
@@ -75,7 +75,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>(() => ({
     Users: pathname.startsWith("/users"),
   }))
-  const { data: session, isPending } = useSession()
+  const { data: session, isPending, signOut } = useAuth()
   const currentUser = session?.user as
     | {
         name: string
@@ -88,21 +88,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const myMenusQuery = useMySidebarMenusQuery(Boolean(session?.user))
 
   React.useEffect(() => {
-    if (isPending || session?.user) return
-
-    let cancelled = false
-    getSession()
-      .then((res) => {
-        if (!cancelled && !res.data?.user) {
-          navigate({ to: "/login" })
-        }
-      })
-      .catch(() => {
-        if (!cancelled) navigate({ to: "/login" })
-      })
-
-    return () => {
-      cancelled = true
+    if (!isPending && !session?.user) {
+      navigate({ to: "/login" })
     }
   }, [isPending, session, navigate])
 
@@ -594,7 +581,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 onPress={async () => {
                   setIsLoggingOut(true)
                   try {
-                    await signOut()
+                    signOut()
                     queryClient.clear()
                     setLogoutConfirmOpen(false)
                     navigate({ to: "/login" })

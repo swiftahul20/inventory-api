@@ -24,7 +24,7 @@ Install the Bun workspace dependencies from the repository root:
 bun install
 ```
 
-Create `apps/api/.env` from `apps/api/.env.example` and set its local database URL. Start Docker Desktop, then run:
+Create `apps/api/.env` from `apps/api/.env.example` and set its local database URL. Create `apps/web/.env.local` from `apps/web/.env.example` and set the API URLs for your machine. Start Docker Desktop, then run:
 
 ```sh
 bun run dev
@@ -48,7 +48,7 @@ bun run lint
 bun run typecheck
 ```
 
-The Vite development proxy still targets `localhost:3010` for `/api/auth` and `/internal`. The Go API does not provide those routes yet, so frontend login, user, role, and menu requests are not integrated. Backend support is planned as later work.
+The frontend signs in through the Go API at `/api/v1/auth` and keeps its JWT in the current tab's session storage. `apps/web/.env.local` sets the local Go API URL and the existing internal service URL. The production build reads `apps/web/.env.production`; set `VITE_INTERNAL_API_URL` if production has a separate service for `/internal`. Change the public API URLs to match the deployment. These `VITE_` values are included in frontend requests and are not secrets. The Go API does not provide the users, roles, or sidebar-menu endpoints yet.
 
 ## Test the API
 
