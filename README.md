@@ -16,7 +16,7 @@ deploy/      Production Compose file and database backup scripts
 
 The frontend keeps its current authentication, user, role, and menu features. The Go API does not provide all of those endpoints yet. Backend support and frontend API integration remain separate work.
 
-## Install and run the dashboard
+## Install and run the project
 
 Install the Bun workspace dependencies from the repository root:
 
@@ -24,13 +24,23 @@ Install the Bun workspace dependencies from the repository root:
 bun install
 ```
 
-Start the Vite app:
+Create `apps/api/.env` from `apps/api/.env.example` and set its local database URL. Start Docker Desktop, then run:
 
 ```sh
-bun run dev --filter=web
+bun run dev
 ```
 
-Build and check the frontend workspace:
+The command starts the local PostgreSQL container and then starts the Go API and Vite app. Turbo runs both app processes. The Go API reads `apps/api/.env`.
+
+On a new database, apply the migrations before you use API routes. See the local database setup in [apps/api/README.md](apps/api/README.md).
+
+Press `Ctrl+C` to stop the API and Vite processes. PostgreSQL stays running in Docker. Stop it when needed:
+
+```sh
+docker compose --project-name inventory-api -f apps/api/docker-compose.yml stop postgres
+```
+
+Build and check the workspaces:
 
 ```sh
 bun run build
@@ -38,16 +48,9 @@ bun run lint
 bun run typecheck
 ```
 
-The current Vite development proxy targets `localhost:3010` for `/api/auth` and `/internal`. Keep that service running when you need those frontend features.
+The Vite development proxy still targets `localhost:3010` for `/api/auth` and `/internal`. The Go API does not provide those routes yet, so frontend login, user, role, and menu requests are not integrated. Backend support is planned as later work.
 
-## Run and test the API
-
-Set the API environment in `apps/api/.env` and start the required local PostgreSQL service from `apps/api`:
-
-```sh
-cd apps/api
-docker compose up -d postgres
-```
+## Test the API
 
 From the repository root, run the API or its tests:
 

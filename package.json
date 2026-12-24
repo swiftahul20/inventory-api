@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "turbo build",
-    "dev": "turbo dev",
+    "dev": "docker compose --project-name inventory-api -f apps/api/docker-compose.yml up -d --wait postgres && turbo dev --filter=web --filter=@inventory/api",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
@@ -22,7 +22,7 @@
     "node": ">=20.19.0"
   },
   "workspaces": [
-    "apps/web",
+    "apps/*",
     "packages/*"
   ]
 }
